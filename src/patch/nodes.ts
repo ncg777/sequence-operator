@@ -366,22 +366,25 @@ register({
 
 register({
   type: 'polynomial',
-  label: 'ax²+bx+c',
+  label: 'Polynomial P(x)',
   category: 'unary',
   icon: 'mdi-close',
-  inputs: [SEQ('in', 'in'), NUM('a', 'a', true), NUM('b', 'b', true), NUM('c', 'c', true)],
+  inputs: [SEQ('in', 'in'), NUM('a', 'a', true), NUM('b', 'b', true), NUM('c', 'c', true), NUM('d', 'd', true)],
   outputs: [SEQ('out', 'out')],
   params: [
     { key: 'a', label: 'a', kind: 'number', default: 0, boundPort: 'a' },
     { key: 'b', label: 'b', kind: 'number', default: 1, boundPort: 'b' },
     { key: 'c', label: 'c', kind: 'number', default: 0, boundPort: 'c' },
+    { key: 'd', label: 'd (cubic)', kind: 'number', default: 0, boundPort: 'd' },
   ],
+  description: 'Samples at (d*x³ + a*x² + b*x + c) mod n. Leave d = 0 for a quadratic.',
   evaluate: ({ inputs, params }) => ({
     out: polynomial(
       inputs.in ?? '',
       firstInt(inputs.a, params.a),
       firstInt(inputs.b, params.b),
       firstInt(inputs.c, params.c),
+      firstInt(inputs.d, params.d ?? 0),
     ),
   }),
 });

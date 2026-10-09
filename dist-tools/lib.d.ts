@@ -30,11 +30,12 @@ export declare function difference(sequence: string): string;
 export declare function antidifference(sequence: string, k: number): string;
 /** Return the sign of each element in the sequence (+1, -1, or 0). */
 export declare function signs(sequence: string): string;
-/**
- * ax²+bx+c: sample elements using a quadratic polynomial index.
- * The result at position x is the element at position (a*x² + b*x + c) mod size.
- */
-export declare function polynomial(sequence: string, a: number, b: number, c?: number): string;
+/** Indices for (d*x³ + a*x² + b*x + c) mod size, in output order. */
+export declare function polynomialIndices(size: number, a: number, b: number, c?: number, d?: number): number[];
+/** Whether the polynomial visits every position once in a nonempty sequence. */
+export declare function isPolynomialPermutation(size: number, a: number, b: number, c?: number, d?: number): boolean;
+/** Sample elements using d*x³ + a*x² + b*x + c, modulo the sequence length. */
+export declare function polynomial(sequence: string, a: number, b: number, c?: number, d?: number): string;
 /**
  * Permute the blocks of a sequence according to a permutation array.
  * The sequence is divided into `permutation.length` blocks as evenly as possible,

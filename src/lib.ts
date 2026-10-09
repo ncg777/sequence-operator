@@ -106,17 +106,40 @@ export function signs(sequence: string): string {
   return parseSeq(sequence).signs().toString();
 }
 
-/**
- * ax²+bx+c: sample elements using a quadratic polynomial index.
- * The result at position x is the element at position (a*x² + b*x + c) mod size.
- */
-export function polynomial(sequence: string, a: number, b: number, c: number = 0): string {
+/** Indices for (d*x³ + a*x² + b*x + c) mod size, in output order. */
+export function polynomialIndices(size: number, a: number, b: number, c: number = 0, d: number = 0): number[] {
+  if (!Number.isSafeInteger(size) || size < 0) {
+    throw new Error('Sequence length must be a non-negative safe integer.');
+  }
+  if (![a, b, c, d].every(Number.isSafeInteger)) {
+    throw new Error('Polynomial coefficients must be safe integers.');
+  }
+  if (size === 0) return [];
+
+  const modulus = BigInt(size);
+  const [quadratic, linear, constant, cubic] = [a, b, c, d].map(BigInt);
+  // Keep cubic evaluation exact even when intermediate values exceed Number's range.
+  return Array.from({ length: size }, (_, x) => {
+    const index = BigInt(x);
+    const value = (((cubic * index + quadratic) * index + linear) * index + constant) % modulus;
+    return Number((value + modulus) % modulus);
+  });
+}
+
+/** Whether the polynomial visits every position once in a nonempty sequence. */
+export function isPolynomialPermutation(size: number, a: number, b: number, c: number = 0, d: number = 0): boolean {
+  const indices = polynomialIndices(size, a, b, c, d);
+  return size > 0 && new Set(indices).size === size;
+}
+
+/** Sample elements using d*x³ + a*x² + b*x + c, modulo the sequence length. */
+export function polynomial(sequence: string, a: number, b: number, c: number = 0, d: number = 0): string {
   const s = parseSeq(sequence);
   const size = s.size();
+  const indices = polynomialIndices(size, a, b, c, d);
   const out = new Sequence(...Array(size).fill(0));
   for (let x = 0; x < size; x++) {
-    const idx = ((a * x * x + b * x + c) % size + size) % size;
-    out.set(x, s.get(idx)!);
+    out.set(x, s.get(indices[x])!);
   }
   return out.toString();
 }

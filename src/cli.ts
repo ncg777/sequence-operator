@@ -109,13 +109,14 @@ program
 
 program
   .command('polynomial')
-  .description('ax²+bx+c: sample elements using a quadratic polynomial index (result[x] = sequence[(a*x² + b*x + c) mod size])')
+  .description('Sample elements at polynomial indices (result[x] = sequence[(d*x³ + a*x² + b*x + c) mod size])')
   .requiredOption('-s, --sequence <sequence>', 'Sequence (space-separated integers)')
   .requiredOption('-a, --a <a>', 'Quadratic coefficient', parseInt)
   .requiredOption('-b, --b <b>', 'Linear coefficient', parseInt)
   .option('-c, --c <c>', 'Constant offset', parseInt, 0)
-  .action(({ sequence, a, b, c }) => {
-    console.log(polynomial(sequence, a, b, c));
+  .option('-d, --d <d>', 'Cubic coefficient (0 for a quadratic)', parseInt, 0)
+  .action(({ sequence, a, b, c, d }) => {
+    console.log(polynomial(sequence, a, b, c, d));
   });
 
 program

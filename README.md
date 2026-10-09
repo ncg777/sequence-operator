@@ -17,6 +17,15 @@ Merge waits for both inputs. An empty sequence produces an empty result. Use
 **Append** to join whole sequences end to end. Merge works in saved programs and
 subprograms with the existing graph format.
 
+## Polynomial indices
+
+The **P(x)** dialog samples the result sequence at
+`(d*x³ + a*x² + b*x + c) mod n`, where `n` is its length. It shows **Permutation**
+when every position is used exactly once, or **Not a permutation** when positions
+repeat or are skipped. Both can be applied, and any sequence length is supported.
+Leave `d = 0` for the existing quadratic behavior. The Patch node also has an
+optional `d` input; existing saved quadratic nodes continue to work.
+
 ## CLI
 
 Build the tools first:
@@ -67,6 +76,10 @@ node dist-tools/cli.js signs -s "-3 0 5 -1 2"
 # ax²+bx+c
 node dist-tools/cli.js polynomial -s "0 1 2 3 4 5 6 7" -a 1 -b 1 -c 0
 # → 0 2 6 4 4 6 2 0
+
+# Cubic: x³ modulo 5 (a permutation)
+node dist-tools/cli.js polynomial -s "0 1 2 3 4" -a 0 -b 0 -d 1
+# → 0 1 3 2 4
 
 # Permute blocks
 node dist-tools/cli.js permute-blocks -s "1 2 3 4 5 6" -p "2 0 1"

@@ -147,7 +147,7 @@
             <v-btn color="darkgray" @click="cyclicalAntidifferenceSeq()" block title="Cyclical Antidifference">∑</v-btn>
           </v-col>
           <v-col cols="2" md="2" class="pa-1 d-flex justify-center">
-            <v-btn color="darkgray" @click="polynomialSeq()" block title="ax²+bx+c" class="polynomial-button">ax²+bx+c</v-btn>
+            <v-btn color="darkgray" @click="polynomialSeq()" block title="Polynomial" class="polynomial-button">P(x)</v-btn>
           </v-col>
           <v-col cols="2" md="2" class="pa-1 d-flex justify-center">
             <!-- Permute Blocks Button (Symbol: π) -->
@@ -497,7 +497,7 @@
                   <li><strong><v-icon size="small">mdi-refresh</v-icon> Rotate</strong> - Rotates sequence by specified steps</li>
                   <li><strong>Δ Cyclical Difference</strong> - Computes differences between consecutive elements (wrapping around)</li>
                   <li><strong>∑ Cyclical Antidifference</strong> - Computes cumulative sum starting from user-specified k value (inverse of cyclical difference)</li>
-                  <li><strong>ax²+bx+c</strong> - Rearranges the sequence so each element at position <code>x</code> is replaced by the element at index <code>(a*x² + b*x + c) mod size</code>; prompts for coefficients <code>a</code>, <code>b</code>, and <code>c</code></li>
+                  <li><strong>P(x) Polynomial</strong> - Samples the sequence at index <code>(d*x³ + a*x² + b*x + c) mod n</code>, where <code>n</code> is the result sequence length. Leave <code>d = 0</code> for a quadratic. The dialog shows whether every position is used exactly once; any sequence length is supported.</li>
                   <li><strong>π Permute Blocks</strong> - Splits the sequence into blocks and reorders them according to a user-supplied permutation (see below).</li>
                   <li><strong>▽ Unary Tritwise</strong> - Applies a chosen unary tritwise (balanced ternary) operation element-wise to the result sequence. Options: Buf, Not, Pnot, Nnot, Abs, Clu, Cld, Inc, Dec, Rtu, Rtd, Isp, Isz, Isn.</li>
                   <li><strong>H Hierarchical Permute</strong> - Applies a Composition-Driven Binary Hierarchical Permutation (CDBHP) to the result sequence. Prompts for a composition and a permutation (see below).</li>
@@ -550,22 +550,28 @@
             </v-card-text>
           </v-card>
         </v-dialog>
-        <!-- ax²+bx+c dialog -->
+        <!-- Polynomial dialog -->
         <v-dialog v-model="showPolynomialDialog" max-width="400" class="pa-1">
           <v-card>
             <v-card-title>
-              <span>ax²+bx+c</span>
-              <v-btn @click="showPolynomialDialog = false" icon :style="'float:right;text-align:right;'">
+              <span>Polynomial</span>
+              <v-btn @click="showPolynomialDialog = false" icon aria-label="Close polynomial dialog" :style="'float:right;text-align:right;'">
                 <v-icon>mdi-window-close</v-icon>
               </v-btn>
             </v-card-title>
             <v-card-text>
-              <v-text-field v-model="polynomialA" label="Quadratic coefficient (a)" type="number" outlined dense></v-text-field>
-              <v-text-field v-model="polynomialB" label="Linear coefficient (b)" type="number" outlined dense></v-text-field>
-              <v-text-field v-model="polynomialC" label="Constant offset (c)" type="number" outlined dense></v-text-field>
+              <p class="text-body-2 mb-4">dx³ + ax² + bx + c (mod n)</p>
+              <v-text-field v-model="polynomialD" label="Cubic coefficient (d)" type="number" step="1" variant="outlined" density="compact" hide-details class="mb-3"></v-text-field>
+              <v-text-field v-model="polynomialA" label="Quadratic coefficient (a)" type="number" step="1" variant="outlined" density="compact" hide-details class="mb-3"></v-text-field>
+              <v-text-field v-model="polynomialB" label="Linear coefficient (b)" type="number" step="1" variant="outlined" density="compact" hide-details class="mb-3"></v-text-field>
+              <v-text-field v-model="polynomialC" label="Constant offset (c)" type="number" step="1" variant="outlined" density="compact" hide-details class="mb-3"></v-text-field>
+              <div role="status" aria-live="polite" aria-atomic="true">
+                <p class="text-body-2" :class="`text-${polynomialStatus.color}`">n = {{ resultSize }} · {{ polynomialStatus.label }}</p>
+                <p class="text-caption mt-1">{{ polynomialStatus.description }}</p>
+              </div>
             </v-card-text>
             <v-card-actions>
-              <v-btn @click="applyPolynomial" color="primary" block>Apply</v-btn>
+              <v-btn @click="applyPolynomial" color="primary" block :disabled="!polynomialStatus.canApply">Apply</v-btn>
             </v-card-actions>
           </v-card>
         </v-dialog>
@@ -673,6 +679,7 @@ import pkg from '../../package.json';
 import { useSharedState } from '@/composables/useSharedState';
 import type { CombineEntry } from '@/composables/useSharedState';
 import MemoryDialog from '@/components/MemoryDialog.vue';
+import { isPolynomialPermutation, polynomial } from '@/lib';
 const appVersion = pkg.version;
 // Initialize reactive variables
 const textX = ref<string>('');
@@ -693,6 +700,28 @@ const showPolynomialDialog = ref(false);
 const polynomialA = ref<string>('0');
 const polynomialB = ref<string>('1');
 const polynomialC = ref<string>('0');
+const polynomialD = ref<string>('0');
+const polynomialCoefficients = computed(() => {
+  const values = [polynomialA.value, polynomialB.value, polynomialC.value, polynomialD.value]
+    .map(value => String(value).trim() === '' ? NaN : Number(value));
+  if (!values.every(Number.isSafeInteger)) return null;
+  const [a, b, c, d] = values;
+  return { a, b, c, d };
+});
+const polynomialStatus = computed(() => {
+  if (resultSize.value === 0) {
+    return { label: 'No sequence', description: 'Add a result sequence first. n is its length.', color: 'medium-emphasis', canApply: false };
+  }
+  const coefficients = polynomialCoefficients.value;
+  if (!coefficients) {
+    return { label: 'Invalid coefficients', description: 'Enter integers between −9007199254740991 and 9007199254740991.', color: 'error', canApply: false };
+  }
+  const { a, b, c, d } = coefficients;
+  if (isPolynomialPermutation(resultSize.value, a, b, c, d)) {
+    return { label: 'Permutation', description: 'Every position is used exactly once.', color: 'success', canApply: true };
+  }
+  return { label: 'Not a permutation', description: 'Some positions repeat or are skipped.', color: 'warning', canApply: true };
+});
 const addToHistory = () => {
   historyList.value.push({
     type: 'combine',
@@ -763,35 +792,18 @@ const polynomialSeq = () => {
   polynomialA.value = '0';
   polynomialB.value = '1';
   polynomialC.value = '0';
+  polynomialD.value = '0';
   showPolynomialDialog.value = true;
 };
 
 const applyPolynomial = () => {
-  showPolynomialDialog.value = false;
-  const a = parseInt(polynomialA.value.trim());
-  if (isNaN(a)) {
-    alert("Invalid quadratic coefficient. Please enter an integer.");
-    return;
-  }
-  const b = parseInt(polynomialB.value.trim());
-  if (isNaN(b)) {
-    alert("Invalid linear coefficient. Please enter an integer.");
-    return;
-  }
-  const c = parseInt(polynomialC.value.trim());
-  if (isNaN(c)) {
-    alert("Invalid constant offset. Please enter an integer.");
-    return;
-  }
+  const coefficients = polynomialCoefficients.value;
+  if (!coefficients || !polynomialStatus.value.canApply) return;
+  const { a, b, c, d } = coefficients;
   const input = textResult.value;
-  const s = Sequence.parse(input);
-  const o = new Sequence(...Array(s.size()).fill(0));
-  for (let x = 0; x < o.size(); x++) {
-    const idx = ((a * x * x + b * x + c) % o.size() + o.size()) % o.size();
-    o.set(x, s.get(idx)!);
-  }
-  textResult.value = o.toString();
-  addResultOpToHistory('ax²+bx+c', input, textResult.value, { a, b, c });
+  textResult.value = polynomial(input, a, b, c, d);
+  addResultOpToHistory(d === 0 ? 'ax²+bx+c' : 'dx³+ax²+bx+c', input, textResult.value, coefficients);
+  showPolynomialDialog.value = false;
 };
 
 // --- Permute Blocks Operation ---
