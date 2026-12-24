@@ -61,6 +61,8 @@
         @port-pointerdown="onPortPointerDown(node.id, $event)"
         @contextmenu="openNodeMenu(node.id, $event)"
         @param="onParam(node.id, $event)"
+        @cycle-settings="onCycleSettings(node, $event)"
+        @power-branch="addPowerBranch(node, $event)"
         @reroll="$emit('reroll', node.id)"
         @open-subprogram="$emit('open-subprogram', node.id)"
         @copy="copyToClipboard"
@@ -547,6 +549,26 @@ function onBackgroundDblClick(ev: MouseEvent) {
 }
 
 // --- Params ---
+function onCycleSettings(node: NodeInstance, params: Record<string, unknown>) {
+  Object.assign(node.params, params);
+  emit('commit');
+}
+
+function addPowerBranch(source: NodeInstance, exponent: string) {
+  const id = nextNodeId();
+  const x = source.x + 280;
+  let y = source.y;
+  while (props.graph.nodes.some(node => Math.abs(node.x - x) < 240 && Math.abs(node.y - y) < 200)) y += 200;
+  props.graph.nodes.push({ id, type: 'permutationPower', x, y, params: { k: exponent } });
+  props.graph.edges.push({
+    id: nextNodeId(),
+    from: { node: source.id, port: 'out' },
+    to: { node: id, port: 'in' },
+  });
+  selectOnlyNode(id);
+  emit('commit');
+}
+
 function onParam(nodeId: string, payload: { key: string; value: unknown }) {
   const node = props.graph.nodes.find((n) => n.id === nodeId);
   if (!node) return;

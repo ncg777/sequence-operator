@@ -85,7 +85,7 @@ export function evaluateGraph(graph: Graph, opts: EvaluateOptions): EvalResults 
         const up = results.get(edge.from.node);
         const val = up && !up.error && !up.waiting ? up.outputs[edge.from.port] : undefined;
         if (val === undefined) {
-          if (!port.optional) waiting = true;
+          if (!port.optional || port.waitWhenWired) waiting = true;
         } else {
           inputs[port.name] = val;
         }

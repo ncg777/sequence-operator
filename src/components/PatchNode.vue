@@ -84,6 +84,17 @@
       </div>
 
       <!-- Inline parameters -->
+      <div v-if="node.type === 'cycleGenerator'" class="pn-params" @pointerdown.stop>
+        <div class="text-caption text-truncate" :title="result?.outputs.coords">
+          {{ previewLen || node.params.size || 8 }} positions · {{ result?.outputs.coords || '—' }}
+        </div>
+        <v-btn size="small" block @click.stop="cycleEditorOpen = true">Edit cycle</v-btn>
+        <CycleEditorDialog v-if="cycleEditorOpen" v-model="cycleEditorOpen" :node="node" :result="result"
+          :wired-inputs="wiredInputs" @settings="emit('cycle-settings', $event)" @branch="emit('power-branch', $event)" />
+      </div>
+      <div v-if="node.type === 'permutationPower' && result?.outputs.out" class="pn-params text-caption">
+        Order {{ permutationOrder(parsePermutation(result.outputs.out)) }}
+      </div>
       <div v-if="params.length" class="pn-params">
         <template v-for="param in params" :key="param.key">
           <v-select
@@ -158,7 +169,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import CycleEditorDialog from './CycleEditorDialog.vue';
+import { parsePermutation, permutationOrder } from '@/cycleEnumeration';
 import type { NodeInstance } from '@/patch/graph';
 import type { NodeResult } from '@/patch/evaluator';
 import type { PortDef, ParamDef } from '@/patch/nodes';
@@ -187,6 +200,8 @@ const emit = defineEmits<{
   (e: 'port-pointerdown', payload: { side: 'in' | 'out'; port: string; ev: PointerEvent }): void;
   (e: 'contextmenu', ev: MouseEvent): void;
   (e: 'param', payload: { key: string; value: unknown }): void;
+  (e: 'cycle-settings', params: Record<string, unknown>): void;
+  (e: 'power-branch', exponent: string): void;
   (e: 'reroll'): void;
   (e: 'open-subprogram'): void;
   (e: 'copy', value: string): void;
@@ -194,6 +209,7 @@ const emit = defineEmits<{
 }>();
 
 const nodeType = computed(() => getNodeType(props.node.type));
+const cycleEditorOpen = ref(false);
 const isComment = computed(() => props.node.type === 'comment');
 const params = computed<ParamDef[]>(() => (isComment.value ? [] : nodeType.value?.params ?? []));
 const icon = computed(() => nodeType.value?.icon ?? 'mdi-shape');

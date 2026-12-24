@@ -1,5 +1,10 @@
 import { Combiner, Numbers, Operation, Sequence } from 'ultra-mega-enumerator';
 
+export {
+  decodeCycleIndex, describeCycle, encodeCycleIndex, generateCycle, parseCycleDigits,
+  parseCycleSize, parseDecimal, parsePermutation, permutationOrder, permutationPower, rankCycle,
+} from './cycleEnumeration.js';
+
 export { Combiner, Numbers, Operation, Sequence };
 
 export const COMBINERS = Object.values(Combiner);

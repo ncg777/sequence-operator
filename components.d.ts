@@ -7,6 +7,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    CycleEditorDialog: typeof import('./src/components/CycleEditorDialog.vue')['default']
     MemoryDialog: typeof import('./src/components/MemoryDialog.vue')['default']
     NodePalette: typeof import('./src/components/NodePalette.vue')['default']
     PatchCanvas: typeof import('./src/components/PatchCanvas.vue')['default']

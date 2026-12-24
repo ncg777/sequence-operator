@@ -1,5 +1,40 @@
 [https://ncg777.github.io/sequence-operator/](https://ncg777.github.io/sequence-operator/)
 
+## Cycle Generator (σ) in Patch (2026.12.24)
+
+Add **Cycle Generator (σ)** from **Sources & Sinks**. It enumerates full
+cycles on 1 to 256 positions. Every output is a single cycle of order equal to
+its size. For a size such as 6, permutations that reach order 6 with several
+disjoint cycles fall outside this enumeration.
+
+Open **Edit cycle**, set the size to 12, then enter coordinates `42 7 3` for
+orders 2, 4 and 12. Lock the first two rows and step the order-12 coordinate.
+The 32 variations share the same cube. Select **Order 4** under **Inspect
+order** and click **Add power branch** to wire a **Permutation Power (σᵏ)**
+node with fixed exponent 3. That branch stays fixed as you step.
+
+Connect `out` from either branch to `p` on **Permute Blocks (π)**. Each
+output position reads the input position listed at that index in the
+permutation map. With exactly 12 input elements, the permutation rearranges
+positions directly. Longer inputs are split into 12 blocks. Repeated values
+can obscure the period, and unequal block sizes can change block boundaries
+when the result is fed into another Permute Blocks node.
+
+Supply `size` from a Number node or `digits` from a Sequence node in decimal
+mode. **Strict** mode accepts only coordinates within the displayed ranges.
+**Modulo** mode wraps each integer, so `42 7 -1` becomes `42 7 31` at size
+12. The `coords` output carries those effective coordinates. Paste an existing
+full-cycle map into the editor to recover its exact rank and coordinates.
+Permutation Power accepts signed exponents and any valid permutation.
+
+```sh
+sequence-operator cycle --size 12 --digits "42 7 3"
+sequence-operator cycle --size 12 --index 161507
+sequence-operator cycle --size 12 --describe --json
+sequence-operator cycle-rank --permutation "2 3 1 0" --json
+sequence-operator permutation-power --permutation "2 3 1 0" --exponent -1
+```
+
 ## Merge in the Patch view (2026.9.30)
 
 Add **Merge** from the **Combine** palette group (or search for “merge” or
