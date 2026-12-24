@@ -118,9 +118,12 @@ export function formatNumber(num: number, sys: number, wsize: number): string {
 
 /** Format a canonical (decimal, space-separated) sequence in the current base. */
 export function formatSeqForDisplay(canonical: string): string {
-  const nums = canonical.split(/\s+/).filter((s) => s !== '').map(Number);
-  if (!selectedNumberSystem.value) return nums.map(String).join(' ');
-  return nums.map((n) => formatNumber(n, selectedNumberSystem.value, wordSize.value)).join(' ');
+  const system = selectedNumberSystem.value;
+  return canonical.trim().split(/\s+/).filter(Boolean).map((token) => {
+    const value = Number(token);
+    if (/^[+-]?\d+$/.test(token) && !Number.isSafeInteger(value)) return token;
+    return system ? formatNumber(value, system, wordSize.value) : String(value);
+  }).join(' ');
 }
 
 export function useSharedState() {

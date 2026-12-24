@@ -27,7 +27,13 @@ import {
   hierarchicalPermute,
   unaryTritwise,
   permutationOrbit,
+  generateCycle,
+  parseDecimal,
+  parsePermutation,
+  permutationPower,
 } from '@/lib';
+import { CYCLE_ENUMERATION_VERSION } from '@/cycleEnumeration';
+import { cycleSettings } from './cycle';
 import type { Combiner, Operation, UnaryTritwiseOpName } from '@/lib';
 import type { Graph, NodeInstance, PortType } from './graph';
 
@@ -39,6 +45,8 @@ export interface PortDef {
   label: string;
   /** Optional ports have an inline parameter fallback when unwired. */
   optional?: boolean;
+  /** A connected port can require upstream data even if it has an unwired fallback. */
+  waitWhenWired?: boolean;
 }
 
 export type ParamKind = 'seqtext' | 'text' | 'number' | 'select' | 'slot';
@@ -167,8 +175,11 @@ register({
   evaluate: ({ params, base }) => {
     const raw = String(params.value ?? '').trim();
     if (!raw) return null;
-    const nums = raw.split(/\s+/).filter((s) => s !== '').map((s) => parseInt(s, base || 10));
-    if (nums.some((n) => isNaN(n))) throw new Error('Invalid sequence literal.');
+    const radix = base || 10;
+    const nums = raw.split(/\s+/).map((s) => (
+      radix === 10 && /^[+-]?\d+$/.test(s) ? BigInt(s) : parseInt(s, radix)
+    ));
+    if (nums.some((n) => typeof n === 'number' && isNaN(n))) throw new Error('Invalid sequence literal.');
     return { out: nums.join(' ') };
   },
 });
@@ -417,6 +428,41 @@ register({
 });
 
 register({
+  type: 'cycleGenerator',
+  label: 'Cycle Generator (σ)',
+  description: 'Enumerate full cycles by size and explore related cycles by their powers.',
+  category: 'source',
+  icon: 'mdi-sync',
+  inputs: [
+    { ...NUM('size', 'size', true), waitWhenWired: true },
+    { ...SEQ('digits', 'digits', true), waitWhenWired: true },
+  ],
+  outputs: [SEQ('out', 'out'), SEQ('coords', 'coords')],
+  params: [],
+  evaluate: ({ inputs, params }) => {
+    const { size, digits } = cycleSettings(params, inputs);
+    return { out: generateCycle(size, digits).join(' '), coords: digits.join(' ') };
+  },
+});
+
+register({
+  type: 'permutationPower',
+  label: 'Permutation Power (σᵏ)',
+  category: 'unary',
+  icon: 'mdi-exponent',
+  inputs: [SEQ('in', 'in'), { ...NUM('k', 'k', true), waitWhenWired: true }],
+  outputs: [SEQ('out', 'out')],
+  params: [{ key: 'k', label: 'exponent', kind: 'text', default: '1', boundPort: 'k' }],
+  evaluate: ({ inputs, params }) => {
+    const exponent = parseDecimal(inputs.k ?? params.k ?? '1', 'Exponent');
+    if (inputs.k !== undefined && (exponent > BigInt(Number.MAX_SAFE_INTEGER) || exponent < BigInt(Number.MIN_SAFE_INTEGER))) {
+      throw new Error('A wired exponent must be a safe integer.');
+    }
+    return { out: permutationPower(parsePermutation(inputs.in ?? ''), exponent).join(' ') };
+  },
+});
+
+register({
   type: 'permutationOrbit',
   label: 'Permutation Orbit',
   category: 'unary',
@@ -565,11 +611,18 @@ export function basePaletteEntries(): PaletteEntry[] {
   for (const t of [
     'reverse', 'rotate', 'difference', 'antidifference', 'cyclicalDifference',
     'cyclicalAntidifference', 'signs', 'polynomial', 'permuteBlocks', 'hierarchicalPermute', 'permutationOrbit',
+    'permutationPower',
   ]) {
     const nt = registry[t];
     entries.push({ type: t, label: nt.label, category: nt.category, icon: nt.icon });
   }
 
+  const generator = registry.cycleGenerator;
+  entries.push({
+    type: generator.type, label: generator.label, category: generator.category, icon: generator.icon,
+    keywords: 'permutation cycle hierarchy sigma rank',
+    params: { size: '8', digits: '0 0 0', locks: '', mode: 'strict', enumerationVersion: CYCLE_ENUMERATION_VERSION },
+  });
   // Tritwise: generic + one preconfigured entry per op
   entries.push({ type: 'tritwise', label: 'Tritwise (▽)', category: 'tritwise', icon: registry.tritwise.icon, keywords: 'trit ternary' });
   for (const op of tritwiseOpNames) {
