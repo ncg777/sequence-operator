@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { strToU8, zipSync } from 'fflate';
@@ -186,7 +187,8 @@ test('compiled CLI agrees with the library and reports the release version', () 
   assert.deepEqual(JSON.parse(cli('cycle', '--size', '12', '--describe', '--json')).levels.map(l => l.radix),
     ['10395', '120', '32']);
   assert.equal(cli('permutation-power', '--permutation', '2 3 1 0', '--exponent', '-1'), '3 2 0 1');
-  assert.equal(cli('--version'), '2026.12.24');
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(cli('--version'), version);
   const invalid = spawnSync(process.execPath, [entry, 'cycle', '--size', '12', '--index', '999999999'], { encoding: 'utf8' });
   assert.equal(invalid.status, 1);
   assert.match(invalid.stderr, /Index must be between/);

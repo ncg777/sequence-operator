@@ -89,7 +89,7 @@
           {{ previewLen || node.params.size || 8 }} positions · {{ result?.outputs.coords || '—' }}
         </div>
         <v-btn size="small" block @click.stop="cycleEditorOpen = true">Edit cycle</v-btn>
-        <CycleEditorDialog v-if="cycleEditorOpen" v-model="cycleEditorOpen" :node="node" :result="result"
+        <CycleEditorDialog v-if="cycleEditorOpen" v-model="cycleEditorOpen" :params="node.params" :result="result"
           :wired-inputs="wiredInputs" @settings="emit('cycle-settings', $event)" @branch="emit('power-branch', $event)" />
       </div>
       <div v-if="node.type === 'permutationPower' && result?.outputs.out" class="pn-params text-caption">

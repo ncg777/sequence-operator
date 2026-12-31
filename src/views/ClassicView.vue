@@ -157,6 +157,11 @@
             <v-btn color="darkgray" @click="hierarchicalPermuteSeq()" block title="Hierarchical Permute">H</v-btn>
           </v-col>
           <v-col cols="2" md="2" class="pa-1 d-flex justify-center">
+            <v-btn color="darkgray" block title="Cycle Generator" aria-label="Cycle Generator" @click="showCycleDialog = true">
+              <v-icon>mdi-sync</v-icon>
+            </v-btn>
+          </v-col>
+          <v-col cols="2" md="2" class="pa-1 d-flex justify-center">
             <v-btn color="darkgray" @click="permutationOrbitSeq()" block title="Permutation Orbit">
               <v-icon>mdi-atom</v-icon>
             </v-btn>
@@ -178,6 +183,10 @@
             </v-menu>
           </v-col>
         </v-row>
+
+        <CycleEditorDialog v-if="showCycleDialog" v-model="showCycleDialog" classic :params="cycleParams"
+          :max-size="selectedNumberSystem === 10 ? undefined : 2 ** wordSize"
+          @settings="Object.assign(cycleParams, $event)" @apply="applyCycle" />
 
         <!-- Help Dialog -->
         <v-dialog v-model="showHelpDialog" max-width="900" class="pa-1" scrollable>
@@ -501,6 +510,7 @@
                   <li><strong>π Permute Blocks</strong> - Splits the sequence into blocks and reorders them according to a user-supplied permutation (see below).</li>
                   <li><strong>▽ Unary Tritwise</strong> - Applies a chosen unary tritwise (balanced ternary) operation element-wise to the result sequence. Options: Buf, Not, Pnot, Nnot, Abs, Clu, Cld, Inc, Dec, Rtu, Rtd, Isp, Isz, Isn.</li>
                   <li><strong>H Hierarchical Permute</strong> - Applies a Composition-Driven Binary Hierarchical Permutation (CDBHP) to the result sequence. Prompts for a composition and a permutation (see below).</li>
+                  <li><strong><v-icon size="small">mdi-sync</v-icon> Cycle Generator</strong> - Set a size and rank or randomize coordinates. Choose an order and select Use as Result to insert the previewed permutation in the current base.</li>
                   <li><strong><v-icon size="small">mdi-atom</v-icon> Permutation Orbit</strong> - Treats the result sequence as a permutation and computes the sequence of permutation numbers visited by repeatedly composing the permutation with itself, until it returns to the identity (see below).</li>
                 </ul>
                 <p><strong>π Permute Blocks:</strong></p>
@@ -678,6 +688,7 @@ import { useDisplay } from 'vuetify';
 import pkg from '../../package.json';
 import { useSharedState } from '@/composables/useSharedState';
 import type { CombineEntry } from '@/composables/useSharedState';
+import CycleEditorDialog from '@/components/CycleEditorDialog.vue';
 import MemoryDialog from '@/components/MemoryDialog.vue';
 import { isPolynomialPermutation, polynomial } from '@/lib';
 const appVersion = pkg.version;
@@ -696,6 +707,16 @@ const showMemoryDialog = ref(false);
 const showHelpDialog = ref(false);
 
 const showHistoryDialog = ref(false);
+const showCycleDialog = ref(false);
+const cycleParams = ref<Record<string, unknown>>({});
+
+function applyCycle(map: number[], rank: string, order: number) {
+  const input = textResult.value;
+  textResult.value = formatSequence(map);
+  addResultOpToHistory('Cycle Generator', input, textResult.value, { size: map.length, rank, order });
+  showCycleDialog.value = false;
+}
+
 const showPolynomialDialog = ref(false);
 const polynomialA = ref<string>('0');
 const polynomialB = ref<string>('1');

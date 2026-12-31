@@ -13,8 +13,8 @@
         <div class="cycle-fields">
           <v-text-field v-model="sizeText" label="Size" :disabled="wiredSize" :hint="'1–' + MAX_CYCLE_SIZE"
             persistent-hint @keydown.enter.prevent="setSize" />
-          <v-btn :disabled="wiredSize || sizeText === String(node.params.size ?? 8)" @click="setSize">Set size</v-btn>
-          <v-select label="Coordinate mode" :model-value="node.params.mode ?? 'strict'" :items="modes"
+          <v-btn :disabled="wiredSize || sizeText === String(params.size ?? 8)" @click="setSize">Set size</v-btn>
+          <v-select label="Coordinate mode" :model-value="params.mode ?? 'strict'" :items="modes"
             @update:model-value="save({ mode: $event })" />
         </div>
         <p v-if="sizeChange">Size {{ sizeChange.size }} gives orders {{ sizeChange.orders }}. Applying it resets coordinates and locks.</p>
@@ -60,21 +60,30 @@
           <div class="cycle-fields">
             <v-select v-model="selectedOrder" label="Inspect order" :items="previewItems" />
             <v-btn @click="showDiagram = !showDiagram">{{ showDiagram ? 'Hide diagram' : 'Show diagram' }}</v-btn>
-            <v-btn @click="addBranch">Add power branch</v-btn>
+            <v-btn v-if="!classic" @click="addBranch">Add power branch</v-btn>
           </div>
-          <p class="mb-2">The branch uses the fixed exponent {{ exponent }}.</p>
+          <p v-if="classic" class="cycle-notation mb-2">Result (decimal) {{ inspectedMap.join(' ') }}</p>
+          <p v-else class="mb-2">The branch uses the fixed exponent {{ exponent }}.</p>
           <p v-if="cycles.length" class="mb-2">{{ cycles.length }} cycles of length {{ cycles[0].length }}</p>
           <canvas v-if="showDiagram && settings && settings.size <= 32" ref="canvas" width="360" height="360"
             class="cycle-diagram" role="img" :aria-label="'Directed permutation diagram for order ' + inspectedOrder" />
           <p v-if="showDiagram" class="cycle-notation">{{ cycles.map(c => '(' + c.join(' ') + ')').join(' ') }}</p>
           <div class="cycle-fields mt-2">
-            <v-btn @click="copy(permutation.join(' '))">Copy permutation</v-btn>
+            <v-btn @click="copy((classic ? inspectedMap : permutation).join(' '))">Copy permutation</v-btn>
             <v-btn @click="copy(String(settings?.count ?? ''))">Copy count</v-btn>
             <v-btn @click="copy(String(inspectedOrder))">Copy order</v-btn>
           </div>
         </template>
       </v-card-text>
-      <v-card-actions><v-spacer /><v-btn @click="emit('update:modelValue', false)">Done</v-btn></v-card-actions>
+      <v-alert v-if="exceedsWordSize" type="warning" density="compact">
+        This word size supports up to {{ maxSize }} positions. Increase the word size or reduce the cycle size.
+      </v-alert>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn @click="emit('update:modelValue', false)">{{ classic ? 'Cancel' : 'Done' }}</v-btn>
+        <v-btn v-if="classic" color="primary" :disabled="!inspectedMap.length || exceedsWordSize || !!message"
+          @click="emit('apply', inspectedMap, String(index), inspectedOrder)">Use as Result</v-btn>
+      </v-card-actions>
     </v-card>
   </v-dialog>
 </template>
@@ -83,22 +92,24 @@
 import { computed, ref, watch, watchPostEffect } from 'vue';
 import {
   CYCLE_ENUMERATION_VERSION, MAX_CYCLE_SIZE, decodeCycleIndex, describeCycle, encodeCycleIndex,
-  modulo, parseCycleDigits, parseCycleSize, parseDecimal, parsePermutation, permutationCycles,
+  generateCycle, modulo, parseCycleDigits, parseCycleSize, parseDecimal, parsePermutation, permutationCycles,
   permutationPower, rankCycle,
 } from '@/cycleEnumeration';
 import { cycleSettings } from '@/patch/cycle';
-import type { NodeInstance } from '@/patch/graph';
 import type { NodeResult } from '@/patch/evaluator';
 
 const props = defineProps<{
   modelValue: boolean;
-  node: NodeInstance;
+  params: Record<string, unknown>;
+  classic?: boolean;
+  maxSize?: number;
   result?: NodeResult;
-  wiredInputs: string[];
+  wiredInputs?: string[];
 }>();
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
   (e: 'settings', params: Record<string, unknown>): void;
+  (e: 'apply', map: number[], rank: string, order: number): void;
   (e: 'branch', exponent: string): void;
 }>();
 
@@ -110,21 +121,21 @@ const pasteText = ref('');
 const selectedOrder = ref<number | null>(null);
 const showDiagram = ref(false);
 const canvas = ref<HTMLCanvasElement | null>(null);
-const wiredSize = computed(() => props.wiredInputs.includes('size'));
-const wiredDigits = computed(() => props.wiredInputs.includes('digits'));
+const wiredSize = computed(() => props.wiredInputs?.includes('size'));
+const wiredDigits = computed(() => props.wiredInputs?.includes('digits'));
 const settings = computed(() => {
   if (props.result?.waiting) return null;
   try {
-    return cycleSettings(props.node.params, props.result?.inputs ?? {});
+    return cycleSettings(props.params, props.result?.inputs ?? {});
   } catch {
     return null;
   }
 });
 const canEditDigits = computed(() => !!settings.value && !wiredDigits.value
-  && settings.value.size === Number(props.node.params.size ?? 8));
+  && settings.value.size === Number(props.params.size ?? 8));
 const index = computed(() => settings.value ? encodeCycleIndex(settings.value.size, settings.value.digits) : 0n);
 const locks = computed(() => {
-  const saved = String(props.node.params.locks ?? '').split(' ');
+  const saved = String(props.params.locks ?? '').split(' ');
   return settings.value?.levels.map((_, i) => canEditDigits.value && saved[i] === '1') ?? [];
 });
 const available = computed(() => settings.value?.levels.reduce((count, level, i) => (
@@ -138,13 +149,16 @@ const prefixOrder = computed(() => {
 const sizeChange = computed(() => {
   try {
     const size = parseCycleSize(sizeText.value);
-    if (size === Number(props.node.params.size ?? 8)) return null;
+    if (size === Number(props.params.size ?? 8)) return null;
     return { size, orders: describeCycle(size).levels.map(level => level.order).join(', ') || '1' };
   } catch {
     return null;
   }
 });
-const permutation = computed(() => props.result?.outputs.out ? parsePermutation(props.result.outputs.out) : []);
+const permutation = computed(() => {
+  if (props.classic && settings.value) return generateCycle(settings.value.size, settings.value.digits);
+  return props.result?.outputs.out ? parsePermutation(props.result.outputs.out) : [];
+});
 const previewItems = computed(() => settings.value && permutation.value.length ? [
   { title: 'Identity', value: 1 },
   ...settings.value.levels.map(({ order }) => ({ title: 'Order ' + order, value: order })),
@@ -153,10 +167,12 @@ const inspectedOrder = computed(() => (
   previewItems.value.some(item => item.value === selectedOrder.value) ? selectedOrder.value! : settings.value?.size ?? 1
 ));
 const exponent = computed(() => (settings.value?.size ?? 1) / inspectedOrder.value);
-const cycles = computed(() => previewItems.value.length
-  ? permutationCycles(permutationPower(permutation.value, BigInt(exponent.value))) : []);
-watch(() => [props.modelValue, wiredSize.value ? props.result?.inputs.size : props.node.params.size], () => {
-  sizeText.value = String((wiredSize.value ? props.result?.inputs.size : props.node.params.size) ?? 8);
+const inspectedMap = computed(() => previewItems.value.length
+  ? permutationPower(permutation.value, BigInt(exponent.value)) : []);
+const cycles = computed(() => inspectedMap.value.length ? permutationCycles(inspectedMap.value) : []);
+const exceedsWordSize = computed(() => props.maxSize != null && inspectedMap.value.length > props.maxSize);
+watch(() => [props.modelValue, wiredSize.value ? props.result?.inputs.size : props.params.size], () => {
+  sizeText.value = String((wiredSize.value ? props.result?.inputs.size : props.params.size) ?? 8);
 }, { immediate: true });
 watch(() => [props.modelValue, index.value], () => { rankText.value = String(index.value); }, { immediate: true });
 watch(() => props.modelValue, () => { message.value = ''; });
@@ -205,7 +221,7 @@ function setDigit(i: number, value: string) {
   run(() => {
     const fields = digits.map(String);
     fields[i] = String(parseDecimal(value, 'Coordinate'));
-    saveDigits(parseCycleDigits(size, fields.join(' '), props.node.params.mode === 'modulo'));
+    saveDigits(parseCycleDigits(size, fields.join(' '), props.params.mode === 'modulo'));
   });
 }
 

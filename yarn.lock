@@ -5406,7 +5406,7 @@ __metadata:
     sass: "npm:1.77.8"
     sass-embedded: "npm:^1.77.8"
     typescript: "npm:^5.8.3"
-    ultra-mega-enumerator: "npm:^2026.8.25"
+    ultra-mega-enumerator: "npm:^2026.12.31"
     unplugin-fonts: "npm:^1.1.1"
     unplugin-vue-components: "npm:^0.27.2"
     vite: "npm:^5.4.10"
@@ -5914,13 +5914,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ultra-mega-enumerator@npm:^2026.8.25":
-  version: 2026.8.25
-  resolution: "ultra-mega-enumerator@npm:2026.8.25"
+"ultra-mega-enumerator@npm:^2026.12.31":
+  version: 2026.12.31
+  resolution: "ultra-mega-enumerator@npm:2026.12.31"
   dependencies:
     "@types/node": "npm:^22.5.1"
     yarn: "npm:^1.22.22"
-  checksum: 10c0/30267ff7376913ba13cc61ab429992d5e117991483e407b84b030ebff0b4df981a6975d461bfed0a02f57de08e9b2ab5c38f2c315b2ecd2d296341f1dc8cee76
+  checksum: 10c0/b0b6fc273973cd2a68836ef96ad2bc6c030f370193db8bf7e994be9ee7cc383aa780dd72e425cbdbfae9cd58c7bc4580e5f588c842d81ea6adc0e0c502b8551b
   languageName: node
   linkType: hard
 
